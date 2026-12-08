@@ -125,7 +125,15 @@ body {
   gap: 20px;
 }
 
+#audio-error {
+  margin: 0;
+  color: #a3a3a3;
+  font-family: monospace;
+  text-align: center;
+}
+
 #volume-slider {
+  -webkit-appearance: none;
   appearance: none;
   width: 100%;
   height: 10px;
@@ -134,7 +142,8 @@ body {
   opacity: 0.3;
 }
 
-#volume-slider:hover {
+#volume-slider:hover,
+#volume-slider:active {
   opacity: 1;
   transition: opacity 0.1s;
 }
@@ -158,20 +167,25 @@ body {
   cursor: pointer;
 }
 
-/* These two can't share a rule: a browser drops the whole rule when it
+/* Only with a mouse: on touch screens :hover stays on after a tap.
+   These two can't share a rule: a browser drops the whole rule when it
    doesn't know one of the selectors */
-#volume-slider::-webkit-slider-thumb:hover {
-  transform: scale(5);
-  transition: transform 0.1s;
-}
+@media (hover: hover) {
+  #volume-slider::-webkit-slider-thumb:hover {
+    transform: scale(5);
+    transition: transform 0.1s;
+  }
 
-#volume-slider::-moz-range-thumb:hover {
-  transform: scale(5);
-  transition: transform 0.1s;
+  #volume-slider::-moz-range-thumb:hover {
+    transform: scale(5);
+    transition: transform 0.1s;
+  }
 }
 
 .play,
 .pause {
+  -webkit-appearance: none;
+  appearance: none;
   background-color: #5a5a5a;
   border: 0;
   padding: 0;
@@ -182,14 +196,19 @@ body {
   clip-path: polygon(0 0, 100% 50%, 0 100%);
 }
 
-.play:hover,
-.pause:hover,
 .play:focus-visible,
 .pause:focus-visible {
-  transform: scale(1.05);
   opacity: 1;
-  transition: transform 0.1s, opacity 0.1s;
   outline: none;
+}
+
+@media (hover: hover) {
+  .play:hover,
+  .pause:hover {
+    transform: scale(1.05);
+    opacity: 1;
+    transition: transform 0.1s, opacity 0.1s;
+  }
 }
 
 .pause {

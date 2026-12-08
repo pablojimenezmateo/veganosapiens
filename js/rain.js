@@ -19,6 +19,9 @@ let bellBuffer;
 let isPlaying = false;
 // Thunders and bell are only downloaded the first time we press play
 let extraSoundsRequested = false;
+// The volume fade in progress. We keep track of it ourselves because Firefox
+// does not update gain.value while a ramp is running
+let fade = { from: 0, to: 0, start: 0, end: 0 };
 
 onload = function () {
   audioContext = new (window.AudioContext || window.webkitAudioContext)({
@@ -28,15 +31,28 @@ onload = function () {
   gainNode.connect(audioContext.destination);
 
   // Set the initial volume to 0 for a fade-in effect
-  gainNode.gain.value = 0;
+  gainNode.gain.setValueAtTime(0, audioContext.currentTime);
 
   // Load the rain in memory
-  loadAudioFile("/media/sounds/calpo_rain.ogg", (buffer) => {
-    rainSoundBuffer = buffer;
+  loadAudioFile(
+    "/media/sounds/calpo_rain.ogg",
+    (buffer) => {
+      rainSoundBuffer = buffer;
 
-    // Play was pressed before the rain finished loading
-    if (isPlaying && !rainSource) {
-      startRainSound();
+      // Play was pressed before the rain finished loading
+      if (isPlaying && !rainSource) {
+        startRainSound();
+      }
+    },
+    // Without rain there is nothing to play (Safari and every iOS browser
+    // older than 18.4 can not decode ogg)
+    () => (document.getElementById("audio-error").hidden = false)
+  );
+
+  // Phones pause the audio when the browser goes to the background
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && isPlaying) {
+      resumeAudio();
     }
   });
 
@@ -70,12 +86,35 @@ function loadExtraSounds() {
   );
 }
 
-function loadAudioFile(url, callback) {
+function loadAudioFile(url, callback, onError) {
   fetch(url)
     .then((response) => response.arrayBuffer())
     .then((data) => audioContext.decodeAudioData(data))
     .then((buffer) => callback(buffer))
-    .catch((err) => console.error(err));
+    .catch((err) => {
+      console.error(url, err);
+      if (onError) {
+        onError(err);
+      }
+    });
+}
+
+// Browsers keep the audio context suspended until the user interacts, and iOS
+// interrupts it when the browser goes to the background
+function resumeAudio() {
+  if (audioContext.state !== "running") {
+    audioContext.resume().catch((err) => console.error(err));
+  }
+}
+
+// The volume right now, also in the middle of a fade
+function currentVolume() {
+  const now = audioContext.currentTime;
+  if (now >= fade.end) {
+    return fade.to;
+  }
+  const progress = (now - fade.start) / (fade.end - fade.start);
+  return fade.from + (fade.to - fade.from) * progress;
 }
 
 function onVolumeSliderChange(event) {
@@ -84,20 +123,14 @@ function onVolumeSliderChange(event) {
     return;
   }
 
-  const desiredVolume = document.getElementById("volume-slider").value / 100;
-  gainNode.gain.cancelScheduledValues(audioContext.currentTime);
-  gainNode.gain.setValueAtTime(desiredVolume, audioContext.currentTime);
+  fadeVolume(document.getElementById("volume-slider").value / 100, 0);
 }
 
 function onPlayPauseButtonClick() {
   if (!isPlaying) {
     isPlaying = true;
 
-    // Browsers keep the audio context suspended until the user interacts
-    if (audioContext.state === "suspended") {
-      audioContext.resume();
-    }
-
+    resumeAudio();
     loadExtraSounds();
     startRainSound();
     this.classList.remove("play");
@@ -126,12 +159,7 @@ function startRainSound() {
   rainSource.connect(gainNode);
   rainSource.start(0);
 
-  fadeVolume(
-    gainNode.gain,
-    gainNode.gain.value,
-    document.getElementById("volume-slider").value / 100,
-    1000
-  );
+  fadeVolume(document.getElementById("volume-slider").value / 100, 1000);
 }
 
 function stopRainSound() {
@@ -144,17 +172,20 @@ function stopRainSound() {
   const stoppingSource = rainSource;
   rainSource = null;
 
-  fadeVolume(gainNode.gain, gainNode.gain.value, 0, 1000, () => {
+  fadeVolume(0, 1000, () => {
     stoppingSource.stop();
   });
 }
 
-function fadeVolume(gainNode, from, to, duration, callback) {
+// Go from the current volume to another one in duration milliseconds
+function fadeVolume(to, duration, callback) {
+  let from = currentVolume();
   let startTime = audioContext.currentTime;
   let endTime = startTime + duration / 1000;
-  gainNode.cancelScheduledValues(startTime);
-  gainNode.setValueAtTime(from, startTime);
-  gainNode.linearRampToValueAtTime(to, endTime);
+  gainNode.gain.cancelScheduledValues(startTime);
+  gainNode.gain.setValueAtTime(from, startTime);
+  gainNode.gain.linearRampToValueAtTime(to, endTime);
+  fade = { from: from, to: to, start: startTime, end: endTime };
 
   if (callback) {
     setTimeout(callback, duration);
@@ -296,20 +327,26 @@ function playBellSound(iterations = 1) {
   }
 }
 
-// A function that checks every minute if it is time to play the bell sound
+// Wait until the next o'clock, play the bell and wait for the following one
 function playBellSoundEveryHour() {
-  let date = new Date();
-  let minutes = date.getMinutes();
+  let now = new Date();
+  let nextHour = new Date(now);
+  nextHour.setHours(now.getHours() + 1, 0, 0, 0);
 
-  // Only play the bell sound if it is o'clock
-  if (minutes === 0) {
-    let hours = date.getHours();
-    hours = hours % 12 ? hours % 12 : 12;
-    playBellSound(hours);
-  }
+  // A bit later than o'clock, in case the timer fires slightly early
+  setTimeout(() => {
+    let date = new Date();
 
-  // Check again in 1 minute
-  setTimeout(playBellSoundEveryHour, 60 * 1000);
+    // Browsers delay the timers of background tabs and of sleeping computers,
+    // skip the bell if we are late
+    if (date.getMinutes() === 0) {
+      let hours = date.getHours();
+      hours = hours % 12 ? hours % 12 : 12;
+      playBellSound(hours);
+    }
+
+    playBellSoundEveryHour();
+  }, nextHour - now + 100);
 }
 
 // Thunder sounds dictionary
