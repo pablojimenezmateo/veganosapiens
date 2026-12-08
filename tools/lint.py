@@ -7,8 +7,8 @@ It only reads files. It exits with 1 when it finds something.
 
 What it checks:
   - HTML: tags are balanced, no empty <li>, no list inside a <p>, one <h1>
-  - Metadata: language, charset, viewport, title, description, canonical and
-    og: tags agree with each other, with the <h1> and with the path
+  - Metadata: language, charset, viewport, canonical and og: tags agree with
+    each other and with the path, title and description have a sane length
   - Pictures: a recipe with a picture shows it and uses it as og:image, both
     files exist and are 750x750, there are no pictures without a recipe
   - Links: every internal link, picture, script and stylesheet exists
@@ -29,6 +29,10 @@ SITE = "https://veganosapiens.com/"
 NAME = "Vegano sapiens"
 FALLBACK_IMAGE = SITE + "img/og.png"
 IMAGE_SIZE = 750
+# What search results show before cutting the text
+MAX_TITLE = 70
+MIN_DESCRIPTION = 50
+MAX_DESCRIPTION = 160
 # Pages that are not meant to be found, so no canonical/og/sitemap for them
 UNLISTED = {"404.html"}
 # Pages without the usual header and title
@@ -227,9 +231,12 @@ def check_common(page):
 
     title = page.only("title") or ""
     if path == "index.html":
-        expect(path, "<title>", title, NAME)
-    elif not title.startswith(NAME + ": ") or len(title) <= len(NAME) + 2:
-        problem(path, f'<title> is {title!r}, expected "{NAME}: ..."')
+        if not title.startswith(NAME):
+            problem(path, f'<title> is {title!r}, expected "{NAME}..."')
+    elif not title.endswith(" | " + NAME) or len(title) <= len(NAME) + 3:
+        problem(path, f'<title> is {title!r}, expected "... | {NAME}"')
+    if len(title) > MAX_TITLE:
+        problem(path, f"<title> has {len(title)} characters, search results cut it around {MAX_TITLE}")
 
     # Internal links and files
     for line, ref in page.refs:
@@ -255,8 +262,10 @@ def check_common(page):
     expect(path, "og:type", page.meta("og:type"), "website")
     expect(path, "og:title", page.meta("og:title"), title)
     description = page.meta("description")
-    if description is not None and not description.strip():
-        problem(path, "empty description")
+    if description is not None and not MIN_DESCRIPTION <= len(description) <= MAX_DESCRIPTION:
+        problem(path, f"description has {len(description)} characters, write between {MIN_DESCRIPTION} and {MAX_DESCRIPTION}")
+    if description is not None and description == title:
+        problem(path, "description is the same as the title")
     expect(path, "og:description", page.meta("og:description"), description)
 
     image = page.meta("og:image")
@@ -276,8 +285,6 @@ def check_recipe(page):
     name = page.only("h1")
     if not name:
         return
-    expect(path, "<title>", page.only("title"), f"{NAME}: {name}")
-    expect(path, "description", page.meta("description"), f"Receta de {name}")
     for section in ("recipe", "ingredients", "instructions"):
         if section not in page.classes:
             problem(path, f'no element with class="{section}"')
