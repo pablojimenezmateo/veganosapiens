@@ -16,7 +16,7 @@ We use it quite often to cook our favourite recipes again and again.
 
 ## Nginx config
 
-`http2 on;` needs nginx 1.25.1 or newer, on older versions use `listen 443 ssl http2;` instead.
+This is `/etc/nginx/sites-available/veganosapiens` on the server (nginx 1.24). From nginx 1.25.1 on, `http2` is its own directive (`http2 on;`) instead of a parameter of `listen`.
 
 ```
 server {
@@ -26,8 +26,7 @@ server {
 }
 
 server {
-    listen 443 ssl;
-    http2 on;
+    listen 443 ssl http2;
     server_name www.veganosapiens.com;
     return 301 https://veganosapiens.com$request_uri;
 
@@ -40,8 +39,7 @@ server {
 }
 
 server {
-    listen 443 ssl default_server;
-    http2 on;
+    listen 443 ssl http2 default_server;
     server_name veganosapiens.com;
 
     # HTML, CSS and JS are always revalidated
@@ -81,10 +79,11 @@ server {
             text/css
             text/javascript
             application/javascript
+            text/xml
             application/xml
             image/svg+xml;
 
-    root /var/www/Veganosapiens;
+    root /var/www/veganosapiens;
     index index.html;
 
     ssl_certificate /etc/letsencrypt/live/veganosapiens.com/fullchain.pem;
