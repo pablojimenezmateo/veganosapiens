@@ -11,6 +11,8 @@ We use it quite often to cook our favourite recipes again and again.
 1. Copy an existing recipe from `recetas/` and edit it (title, description, `og:` tags and canonical URL included)
 2. Add it to the list in `index.html` (alphabetical order inside its category)
 3. Add its URL to `sitemap.xml`
+4. If it has a picture, create it with `tools/recipe_image.py photo.jpg recetas/<category>/<recipe>.html` (needs [Pillow](https://pypi.org/project/pillow/)) and paste the HTML it prints
+5. Run `tools/lint.py`, it checks all of the above plus units, common typos, links and metadata
 
 ## Nginx config
 
@@ -59,6 +61,11 @@ server {
     }
 
     error_page 404 /404.html;
+
+    # Renamed recipes
+    location = /recetas/carnes/raskanganizas.html {
+        return 301 /recetas/carnes/raskalganizas.html;
+    }
 
     # Enable sendfile (should be faster)
     sendfile on;
