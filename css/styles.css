@@ -191,6 +191,11 @@ input[type="search"]:focus {
   break-inside: avoid;
 }
 
+/* Set while searching, see search.js */
+.recipe-list.keep-categories > section {
+  break-inside: avoid;
+}
+
 /* A category title is never left alone at the bottom of a column */
 .recipe-list h2 {
   break-after: avoid;
