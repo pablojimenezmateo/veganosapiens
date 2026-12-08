@@ -15,6 +15,10 @@ let rainSource;
 let gainNode;
 let thunderBuffers = {};
 let bellBuffer;
+// Whether the rain is (supposed to be) playing
+let isPlaying = false;
+// Thunders and bell are only downloaded the first time we press play
+let extraSoundsRequested = false;
 
 onload = function () {
   audioContext = new (window.AudioContext || window.webkitAudioContext)({
@@ -26,21 +30,15 @@ onload = function () {
   // Set the initial volume to 0 for a fade-in effect
   gainNode.gain.value = 0;
 
-  // Load audio files in memory
-  loadAudioFile(
-    "/media/sounds/calpo_rain.ogg",
-    (buffer) => (rainSoundBuffer = buffer)
-  );
-  for (let i = 0; i <= 10; i++) {
-    loadAudioFile(
-      thunderSounds[i].file,
-      (buffer) => (thunderBuffers[i] = buffer)
-    );
-  }
-  loadAudioFile(
-    "/media/sounds/church_bell.mp3",
-    (buffer) => (bellBuffer = buffer)
-  );
+  // Load the rain in memory
+  loadAudioFile("/media/sounds/calpo_rain.ogg", (buffer) => {
+    rainSoundBuffer = buffer;
+
+    // Play was pressed before the rain finished loading
+    if (isPlaying && !rainSource) {
+      startRainSound();
+    }
+  });
 
   // Create the HTML elements
   createDroplets();
@@ -54,6 +52,24 @@ onload = function () {
 };
 
 /* Audio */
+function loadExtraSounds() {
+  if (extraSoundsRequested) {
+    return;
+  }
+  extraSoundsRequested = true;
+
+  for (let i = 0; i <= 10; i++) {
+    loadAudioFile(
+      thunderSounds[i].file,
+      (buffer) => (thunderBuffers[i] = buffer)
+    );
+  }
+  loadAudioFile(
+    "/media/sounds/church_bell.mp3",
+    (buffer) => (bellBuffer = buffer)
+  );
+}
+
 function loadAudioFile(url, callback) {
   fetch(url)
     .then((response) => response.arrayBuffer())
@@ -63,27 +79,47 @@ function loadAudioFile(url, callback) {
 }
 
 function onVolumeSliderChange(event) {
+  // When paused the volume stays at 0, startRainSound will fade to the slider
+  if (!isPlaying) {
+    return;
+  }
+
   const desiredVolume = document.getElementById("volume-slider").value / 100;
+  gainNode.gain.cancelScheduledValues(audioContext.currentTime);
   gainNode.gain.setValueAtTime(desiredVolume, audioContext.currentTime);
 }
 
 function onPlayPauseButtonClick() {
-  if (!rainSource || !rainSource.buffer) {
+  if (!isPlaying) {
+    isPlaying = true;
+
+    // Browsers keep the audio context suspended until the user interacts
+    if (audioContext.state === "suspended") {
+      audioContext.resume();
+    }
+
+    loadExtraSounds();
     startRainSound();
     this.classList.remove("play");
     this.classList.add("pause");
+    this.setAttribute("aria-label", "Pausar");
     startDroplets();
   } else {
-    if (rainSource.playbackState === rainSource.PLAYING_STATE) {
-      stopRainSound();
-      this.classList.remove("pause");
-      this.classList.add("play");
-      stopDroplets();
-    }
+    isPlaying = false;
+    stopRainSound();
+    this.classList.remove("pause");
+    this.classList.add("play");
+    this.setAttribute("aria-label", "Reproducir");
+    stopDroplets();
   }
 }
 
 function startRainSound() {
+  // Still loading, the load callback will call us again
+  if (!rainSoundBuffer) {
+    return;
+  }
+
   rainSource = audioContext.createBufferSource();
   rainSource.buffer = rainSoundBuffer;
   rainSource.loop = true;
@@ -99,15 +135,24 @@ function startRainSound() {
 }
 
 function stopRainSound() {
+  if (!rainSource) {
+    return;
+  }
+
+  // Forget the source right away, so pressing play during the fade out starts
+  // a new one
+  const stoppingSource = rainSource;
+  rainSource = null;
+
   fadeVolume(gainNode.gain, gainNode.gain.value, 0, 1000, () => {
-    rainSource.stop();
-    rainSource = null;
+    stoppingSource.stop();
   });
 }
 
 function fadeVolume(gainNode, from, to, duration, callback) {
   let startTime = audioContext.currentTime;
   let endTime = startTime + duration / 1000;
+  gainNode.cancelScheduledValues(startTime);
   gainNode.setValueAtTime(from, startTime);
   gainNode.linearRampToValueAtTime(to, endTime);
 
@@ -191,16 +236,16 @@ function createClouds() {
   cloudContainer.appendChild(fragment);
 }
 
-/* Lighting */
-function flashLighting(duration = 0.1, iterations = 5) {
-  let lightingSky = document.getElementById("lighting-sky");
+/* Lightning */
+function flashLightning(duration = 0.1, iterations = 5) {
+  let lightningSky = document.getElementById("lightning-sky");
 
   // Set the full animation shorthand property
-  lightingSky.style.animation = `lightingAnimation ${duration}s linear ${iterations}`;
+  lightningSky.style.animation = `lightningAnimation ${duration}s linear ${iterations}`;
 
   // Reset the animation at the end
   setTimeout(() => {
-    lightingSky.style.animation = "none";
+    lightningSky.style.animation = "none";
   }, duration * iterations * 1000); // Convert seconds to milliseconds
 }
 
@@ -216,27 +261,26 @@ function playThunderSound() {
     thunderSource.buffer = thunderBuffer;
     thunderSource.connect(gainNode);
     thunderSource.start(0);
-    flashLighting(thunderSound.duration, thunderSound.lighthings);
+    flashLightning(thunderSound.duration, thunderSound.lightnings);
   }
 }
 
 function playThunderSounds() {
-  if (rainSource && rainSource.playbackState === rainSource.PLAYING_STATE) {
-    playThunderSound(gainNode.gain.value);
+  if (isPlaying) {
+    playThunderSound();
   }
 
   let minDelay = 60 * 1000;
   let maxDelay = 180 * 1000;
   let delay = Math.floor(Math.random() * (maxDelay - minDelay + 1)) + minDelay;
 
-  console.log("Next thunder sound in " + delay / 1000 + " seconds");
   setTimeout(playThunderSounds, delay);
 }
 
 /* Church */
 // Play the bell sound iterations times
 function playBellSound(iterations = 1) {
-  if (!rainSource || rainSource.playbackState !== rainSource.PLAYING_STATE) {
+  if (!isPlaying) {
     return;
   }
 
@@ -270,15 +314,15 @@ function playBellSoundEveryHour() {
 
 // Thunder sounds dictionary
 let thunderSounds = {
-  0: { file: "/media/sounds/thunder0.ogg", lighthings: 3, duration: 0.1 },
-  1: { file: "/media/sounds/thunder1.ogg", lighthings: 1, duration: 0.2 },
-  2: { file: "/media/sounds/thunder2.ogg", lighthings: 2, duration: 0.2 },
-  3: { file: "/media/sounds/thunder3.ogg", lighthings: 2, duration: 0.1 },
-  4: { file: "/media/sounds/thunder4.ogg", lighthings: 2, duration: 0.1 },
-  5: { file: "/media/sounds/thunder5.ogg", lighthings: 1, duration: 0.3 },
-  6: { file: "/media/sounds/thunder6.ogg", lighthings: 1, duration: 0.3 },
-  7: { file: "/media/sounds/thunder7.ogg", lighthings: 4, duration: 0.1 },
-  8: { file: "/media/sounds/thunder8.ogg", lighthings: 2, duration: 0.2 },
-  9: { file: "/media/sounds/thunder9.ogg", lighthings: 2, duration: 0.2 },
-  10: { file: "/media/sounds/thunder10.ogg", lighthings: 1, duration: 0.1 },
+  0: { file: "/media/sounds/thunder0.ogg", lightnings: 3, duration: 0.1 },
+  1: { file: "/media/sounds/thunder1.ogg", lightnings: 1, duration: 0.2 },
+  2: { file: "/media/sounds/thunder2.ogg", lightnings: 2, duration: 0.2 },
+  3: { file: "/media/sounds/thunder3.ogg", lightnings: 2, duration: 0.1 },
+  4: { file: "/media/sounds/thunder4.ogg", lightnings: 2, duration: 0.1 },
+  5: { file: "/media/sounds/thunder5.ogg", lightnings: 1, duration: 0.3 },
+  6: { file: "/media/sounds/thunder6.ogg", lightnings: 1, duration: 0.3 },
+  7: { file: "/media/sounds/thunder7.ogg", lightnings: 4, duration: 0.1 },
+  8: { file: "/media/sounds/thunder8.ogg", lightnings: 2, duration: 0.2 },
+  9: { file: "/media/sounds/thunder9.ogg", lightnings: 2, duration: 0.2 },
+  10: { file: "/media/sounds/thunder10.ogg", lightnings: 1, duration: 0.1 },
 };

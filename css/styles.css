@@ -83,21 +83,23 @@ li {
   text-transform: none !important;
   font-family: inherit !important;
   transform: none !important;
+  display: inline-block;
 }
 
 .header .logo img {
   width: 1.5rem;
 }
 
-.header .logo p {
-  display: inline;
+.header .logo span {
   font-size: 1.5rem;
   margin-left: -10px;
 }
 
-.header .logo h1 {
-  display: inline;
-  margin-left: -7px;
+/* On the landing page the logo is the page title */
+.header h1 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: normal;
 }
 
 .header .nav-container {
@@ -116,7 +118,6 @@ li {
   display: flex;
   flex-wrap: wrap;
   gap: 1rem;
-  grid-column-start: 2;
   align-items: center;
   justify-content: center;
 }

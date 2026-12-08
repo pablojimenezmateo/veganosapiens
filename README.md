@@ -6,7 +6,15 @@ A fast, personal handmade vegan recipe website.
 
 We use it quite often to cook our favourite recipes again and again.
 
+## Adding a recipe
+
+1. Copy an existing recipe from `recetas/` and edit it (title, description, `og:` tags and canonical URL included)
+2. Add it to the list in `index.html` (alphabetical order inside its category)
+3. Add its URL to `sitemap.xml`
+
 ## Nginx config
+
+`http2 on;` needs nginx 1.25.1 or newer, on older versions use `listen 443 ssl http2;` instead.
 
 ```
 server {
@@ -17,6 +25,7 @@ server {
 
 server {
     listen 443 ssl;
+    http2 on;
     server_name www.veganosapiens.com;
     return 301 https://veganosapiens.com$request_uri;
 
@@ -30,11 +39,26 @@ server {
 
 server {
     listen 443 ssl default_server;
-    server_name www.veganosapiens.com veganosapiens.com;
+    http2 on;
+    server_name veganosapiens.com;
 
-    # Disable caching
+    # HTML, CSS and JS are always revalidated
     add_header Cache-Control "no-cache";
     add_header X-Debug-Server veganosapiens;
+
+    # Do not serve the repo internals (.git, READMEs, the favicon source)
+    location ~ (/\.(?!well-known)|\.md$|favicon-inkscape\.svg$) {
+        return 404;
+    }
+
+    # Pictures and sounds rarely change, the browser can keep them for a week
+    # (add_header is not inherited by a location that has its own, so we repeat it)
+    location ~ ^/(img|media)/ {
+        add_header Cache-Control "public, max-age=604800";
+        add_header X-Debug-Server veganosapiens;
+    }
+
+    error_page 404 /404.html;
 
     # Enable sendfile (should be faster)
     sendfile on;
@@ -49,6 +73,8 @@ server {
     gzip_types
             text/css
             text/javascript
+            application/javascript
+            application/xml
             image/svg+xml;
 
     root /var/www/Veganosapiens;

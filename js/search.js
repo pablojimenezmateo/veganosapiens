@@ -1,13 +1,9 @@
 // Original source: https://css-tricks.com/in-page-filtered-search-with-vanilla-javascript/
 
-// Helper function to remove only áéíóú so we can search for "atun" and match "atún"
+// Helper function to remove diacritics (áéíóú, ñ, à, ü...) so we can search
+// for "atun" and match "atún", or "champinones" and match "champiñones"
 function removeAccents(str) {
-  return str
-    .replace(/á/g, "a")
-    .replace(/é/g, "e")
-    .replace(/í/g, "i")
-    .replace(/ó/g, "o")
-    .replace(/ú/g, "u");
+  return str.normalize("NFD").replace(/\p{M}/gu, "");
 }
 
 function search() {

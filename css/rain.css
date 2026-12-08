@@ -16,8 +16,8 @@ body {
   z-index: -1;
 }
 
-/* This is the sky when there is a lighting */
-#lighting-sky {
+/* This is the sky when there is a lightning */
+#lightning-sky {
   position: absolute;
   width: 100%;
   height: 100%;
@@ -28,7 +28,7 @@ body {
   opacity: 0;
 }
 
-@keyframes lightingAnimation {
+@keyframes lightningAnimation {
   0% {
     opacity: 0;
   }
@@ -97,8 +97,21 @@ body {
   }
 }
 
-.animation-paused {
-  animation-play-state: paused;
+.back {
+  position: absolute;
+  top: 1rem;
+  left: 1rem;
+  z-index: 3;
+  color: #a3a3a3;
+  font-family: monospace;
+  text-transform: uppercase;
+  text-decoration: none;
+  opacity: 0.5;
+}
+
+.back:hover,
+.back:focus {
+  opacity: 1;
 }
 
 .buttons {
@@ -145,7 +158,13 @@ body {
   cursor: pointer;
 }
 
-#volume-slider::-webkit-slider-thumb:hover,
+/* These two can't share a rule: a browser drops the whole rule when it
+   doesn't know one of the selectors */
+#volume-slider::-webkit-slider-thumb:hover {
+  transform: scale(5);
+  transition: transform 0.1s;
+}
+
 #volume-slider::-moz-range-thumb:hover {
   transform: scale(5);
   transition: transform 0.1s;
@@ -154,6 +173,9 @@ body {
 .play,
 .pause {
   background-color: #5a5a5a;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
   opacity: 0.3;
   width: 100px;
   height: 100px;
@@ -161,11 +183,13 @@ body {
 }
 
 .play:hover,
-.pause:hover {
+.pause:hover,
+.play:focus-visible,
+.pause:focus-visible {
   transform: scale(1.05);
-  transition: transform 0.1s;
   opacity: 1;
-  transition: opacity 0.1s;
+  transition: transform 0.1s, opacity 0.1s;
+  outline: none;
 }
 
 .pause {

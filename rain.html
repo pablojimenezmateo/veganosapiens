@@ -3,27 +3,40 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Peaceful rain" />
+    <meta name="description" content="Sonido de lluvia relajante" />
     <link rel="icon" href="/img/favicon.svg" />
     <link rel="canonical" href="https://veganosapiens.com/rain.html" />
-    <title>Vegano sapiens: Rain</title>
+    <title>Vegano sapiens: Lluvia</title>
 
     <link rel="stylesheet" href="/css/rain.css" />
     <script src="/js/rain.js" defer></script>
   </head>
   <body>
     <div id="sky"></div>
-    <div id="lighting-sky"></div>
+    <div id="lightning-sky"></div>
     <!-- JS will create the clouds as children of this div -->
     <div id="cloud-container"></div>
 
     <!-- JS will create the rain as children of this div -->
     <div id="rain-container"></div>
 
+    <a class="back" href="/">Recetas</a>
+
     <div class="buttons">
-      <div id="play-pause-button" class="play"></div>
-      <audio id="audio" src="/media/sounds/calpo_rain.ogg"></audio>
-      <input type="range" min="1" max="100" value="100" id="volume-slider" />
+      <button
+        id="play-pause-button"
+        class="play"
+        type="button"
+        aria-label="Reproducir"
+      ></button>
+      <input
+        type="range"
+        min="1"
+        max="100"
+        value="100"
+        id="volume-slider"
+        aria-label="Volumen"
+      />
     </div>
   </body>
 </html>
