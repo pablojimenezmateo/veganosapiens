@@ -6,7 +6,8 @@
 It only reads files. It exits with 1 when it finds something.
 
 What it checks:
-  - HTML: tags are balanced, no empty <li>, no list inside a <p>, one <h1>
+  - HTML: tags are balanced, no empty <li>, no list inside a <p>, one <h1>,
+    one <main>
   - Metadata: language, charset, viewport, canonical and og: tags agree with
     each other and with the path, title and description have a sane length
   - Pictures: a recipe with a picture shows it and uses it as og:image, both
@@ -105,6 +106,7 @@ class Page(HTMLParser):
         self.metas = []  # (key, content)
         self.links = []  # <link>: (rel, href)
         self.refs = []  # every href/src/srcset
+        self.mains = 0
         self.images = []  # attributes of every <img>
         self.anchors = []  # (href, text, current <h2>)
         self.texts = {"title": [], "h1": [], "h2": []}
@@ -137,6 +139,8 @@ class Page(HTMLParser):
             self.links.append((attrs.get("rel"), attrs.get("href")))
         elif tag == "img":
             self.images.append(attrs)
+        elif tag == "main":
+            self.mains += 1
         elif tag == "a":
             self._anchor = [attrs.get("href"), []]
         elif tag == "li":
@@ -228,6 +232,9 @@ def check_common(page):
     h1s = len(page.texts["h1"])
     if h1s != (0 if path in NO_H1 else 1):
         problem(path, f"expected {0 if path in NO_H1 else 1} <h1>, found {h1s}")
+
+    if page.mains != 1:
+        problem(path, f"expected one <main> around the content (screen readers jump to it), found {page.mains}")
 
     title = page.only("title") or ""
     if path == "index.html":
